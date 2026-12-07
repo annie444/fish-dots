@@ -36,7 +36,7 @@ end
 function test_add_functions
     set -l path $argv
     if test -d $path
-        add_complete $path
+        add_functions $path
     end
 end
 
@@ -46,6 +46,16 @@ function test_create_dir -a dir_path
         chmod 0755 $dir_path
     end
 end
+
+# fisher installs plugins outside ~/.config/fish: chezmoi treats subdirectories of
+# this repo as exact and would delete plugin files on every apply.
+set -gx fisher_path $HOME/.local/share/fisher
+add_functions $fisher_path/functions
+add_complete $fisher_path/completions
+for _file in $fisher_path/conf.d/*.fish
+    source $_file
+end
+set --erase _file
 
 # Set ulimits
 if test (uname) = Darwin
@@ -63,9 +73,6 @@ test_add_complete /opt/homebrew/share/fish/vendor_completions.d
 set -gx fish_term24bit 1
 set -gx XDG_CONFIG_HOME "$HOME/.config"
 set -gx XDG_CACHE_HOME "$HOME/.cache"
-set -gx ASDF_DATA_DIR "$HOME/.asdf"
-set -gx ASDF_CONCURRENCY (nproc)
-set -gx ASDF_CONFIG_FILE "$HOME/.asdfrc"
 
 set -g _user_paths \
     /usr/local/bin \
@@ -75,7 +82,6 @@ set -g _user_paths \
     /opt/homebrew/sbin \
     /opt/homebrew/bin \
     $HOME/.krew/bin \
-    $ASDF_DATA_DIR/shims \
     $HOME/.local/bin \
     $HOME/.cargo/bin \
     $HOME/bin \
@@ -96,6 +102,9 @@ for _path in $_user_paths
     test_add_path $_path
 end
 set --erase _user_paths
+
+# Runtimes and dev tools (python, node, go, ...) come from mise.
+command -q mise; and mise activate fish | source
 
 # Local environment config
 direnv hook fish | source

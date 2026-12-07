@@ -27,7 +27,7 @@ function _update_usage
     _echo_help -n -i -d "(alias: "
     _echo_help -n -i -c green chez
     _echo_help -i -d ")"
-    _echo_help -c green "    asdf"
+    _echo_help -c green "    mise"
     _echo_help -n -c green "    neovim    "
     _echo_help -n -i -d "(alias: "
     _echo_help -n -i -c green nvim
@@ -80,12 +80,12 @@ function update -d "Update various tools"
                 return 0
             end
             _update_chezmoi
-        case asdf
+        case mise
             if set -ql _flag_h; or set -ql _flag_help
-                _asdf_usage
+                _mise_usage
                 return 0
             end
-            _update_asdf
+            _update_mise
         case neovim nvim
             if set -ql _flag_h; or set -ql _flag_help
                 _neovim_usage
@@ -123,7 +123,7 @@ function update -d "Update various tools"
             _partial_neovim
             _partial_wezterm
             _update_chezmoi
-            _update_asdf
+            _update_mise
         case *
             _echo_help -n -o -c red "Error: "
             _echo_help -n "Unknown update target: "
@@ -186,39 +186,26 @@ function _update_chezmoi -d "Update chezmoi"
     return $status
 end
 
-function _asdf_usage
+function _mise_usage
     _echo_help -n -o -c magenta "Usage: "
     _echo_help -n -c cyan "update "
-    _echo_help -n -c FFB86C "asdf "
+    _echo_help -n -c FFB86C "mise "
     _echo_help -c yellow "[-h|--help]"
     _echo_help ""
-    _echo_help -n "Updates asdf plugins with  '"
-    _echo_help -n -c cyan "asdf "
-    _echo_help -n -c FFB86C "plugin update "
-    _echo_help -n -c yellow --all
-    _echo_help "',"
-    _echo_help -n "and updates packages that are out of date in '"
-    _echo_help -n -c green "~/.tool-versions"
+    _echo_help -n "Upgrades mise itself and every tool in '"
+    _echo_help -n -c green "~/.config/mise"
     _echo_help "'."
 end
 
-function _update_asdf -d "Update asdf"
+function _update_mise -d "Update mise and its tools"
     set -f follow_status 0
-    asdf plugin update --all
+    mise self-update --yes
     if test $status -gt $follow_status
         set -f follow_status $status
     end
-    set -f _update_plugins (asdf latest --all | grep missing | awk '{print $1}')
-    set -f _update_versions (asdf latest --all | grep missing | awk '{print $2}')
-    for plugin in (seq (count $_update_plugins))
-        asdf install $_update_plugins[$plugin] $_update_versions[$plugin]
-        if test $status -gt $follow_status
-            set -f follow_status $status
-        end
-        asdf set --home $_update_plugins[$plugin] $_update_versions[$plugin]
-        if test $status -gt $follow_status
-            set -f follow_status $status
-        end
+    mise upgrade --yes
+    if test $status -gt $follow_status
+        set -f follow_status $status
     end
     return $follow_status
 end

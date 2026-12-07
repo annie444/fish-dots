@@ -1,33 +1,33 @@
-function _test_var -a var -a val
-    if test -z $val
-        log error "No version set for $var in $(pwd)"
-        return 1
-    end
-end
-
-function nvim-options --description 'Generate the ~/.nvim/lua/options.lua file with the paths to the Python, Ruby, Node, Perl, and Go executables'
+function nvim-options --description 'Write ~/.config/nvim/lua/options.lua with the mise Python, Node, Ruby, Perl and Go paths'
     argparse u/update -- $argv
+    or return
 
     if set -ql _flag_u
-        asdf-install python latest python
-        asdf-install nodejs latest node
-        asdf-install perl latest perl
-        asdf-install golang latest go
+        mise upgrade --yes python node ruby perl go
     end
 
-    set -g _python_path (asdf which python)
-    _test_var Python $_python_path
-    set -g _ruby_path (which ruby)
-    _test_var Ruby $_ruby_path
-    set -g _node_path (asdf which node)
-    _test_var Node $_node_path
-    set -g _perl_path (asdf which perl)
-    _test_var Perl $_perl_path
-    set -g _go_path (asdf which go)
-    _test_var Go $_go_path
-    set -g _go_exec_path (dirname $_go_path)
-    set -g _go_mod_path (path normalize $_go_path/../../../bin)
+    set -l lua $HOME/.config/nvim/lua/options.lua
+    mkdir -p (path dirname $lua)
+    echo -n >$lua
 
-    printf 'vim.g.python3_host_prog = "%s"\nvim.g.ruby_host_prog = "%s"\nvim.g.node_host_prog = "%s"\nvim.g.perl_host_prog = "%s"\nvim.env.PATH = "%s:%s:" .. vim.env.PATH\n' \
-        $_python_path $_ruby_path $_node_path $_perl_path $_go_exec_path $_go_mod_path >$HOME/.config/nvim/lua/options.lua
+    if set -l py (mise which python 2>/dev/null)
+        $py -m pip install --quiet --upgrade pynvim
+        echo "vim.g.python3_host_prog = '$py'" >>$lua
+    end
+    if mise which node &>/dev/null
+        mise exec node -- npm install --global --silent neovim
+        echo "vim.g.node_host_prog = '"(mise exec node -- npm root --global)"/neovim/bin/cli.js'" >>$lua
+    end
+    if mise which ruby &>/dev/null
+        mise exec ruby -- gem install --silent neovim
+        echo "vim.g.ruby_host_prog = '"(mise which neovim-ruby-host)"'" >>$lua
+    end
+    if set -l perl (mise which perl 2>/dev/null)
+        mise exec perl -- sh -c 'command -v cpanm >/dev/null || curl -fsSL https://cpanmin.us | perl - --notest --quiet App::cpanminus'
+        mise exec perl -- cpanm --notest --quiet Neovim::Ext
+        echo "vim.g.perl_host_prog = '$perl'" >>$lua
+    end
+    if set -l go (mise which go 2>/dev/null)
+        echo "vim.env.PATH = '"(path dirname $go)":"(mise exec go -- go env GOPATH)"/bin:' .. vim.env.PATH" >>$lua
+    end
 end
